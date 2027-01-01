@@ -19,7 +19,7 @@ import java.util.ArrayList;
 public class HorrorMod implements ModInitializer {
     public static final Identifier TOGGLE = new Identifier("horrormod", "toggle_abyss");
     public static final Identifier ABYSS_ID = new Identifier("horrormod", "abyss");
-    private static final RegistryKey<World> ABYSS = RegistryKey.of(Registry.DIMENSION, ABYSS_ID);
+    private static final RegistryKey<World> ABYSS = RegistryKey.of(Registry.WORLD_KEY, ABYSS_ID);
     // сюда записываем, откуда игрока забрали
     private static final String TAG = "horror_return;";
 
@@ -69,7 +69,7 @@ public class HorrorMod implements ModInitializer {
         for (String tag : player.getScoreboardTags()) {
             if (!tag.startsWith(TAG)) continue;
             String[] p = tag.split(";");
-            ServerWorld world = server.getWorld(RegistryKey.of(Registry.DIMENSION, new Identifier(p[1])));
+            ServerWorld world = server.getWorld(RegistryKey.of(Registry.WORLD_KEY, new Identifier(p[1])));
             if (world == null) break;
             forget(player);
             player.fallDistance = 0;
