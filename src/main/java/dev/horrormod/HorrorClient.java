@@ -18,8 +18,8 @@ import java.util.Random;
 
 public class HorrorClient implements ClientModInitializer {
     // как часто пугать, в секундах (20 тиков = 1 секунда)
-    private static final int MIN_SECONDS = 180;
-    private static final int MAX_SECONDS = 600;
+    private static final int MIN_SECONDS = 300;
+    private static final int MAX_SECONDS = 300;
     // сколько тиков картинка висит на экране
     private static final int SHOW_TICKS = 30;
 
