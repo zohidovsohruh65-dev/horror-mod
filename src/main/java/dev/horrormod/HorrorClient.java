@@ -13,6 +13,7 @@ import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.LiteralText;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
@@ -47,6 +48,16 @@ public class HorrorClient implements ClientModInitializer {
     private boolean showingHello;
     private int chatTicks;
 
+    // что пишет в чат до и после телепорта
+    private static final String BEFORE_TEXT = "я тебя вижу";
+    private static final String AFTER_TEXT = "не ищи меня, а то я буду искать тебя";
+    // сколько тиков от начала скримера до телепорта
+    private static final int TELEPORT_DELAY = SHOW_TICKS + 70;
+
+    private int teleportTicks;
+    private int arriveTicks;
+    private boolean expectArrival;
+
     private final Random random = new Random();
     private int waitTicks;
     private int showTicks;
@@ -70,6 +81,9 @@ public class HorrorClient implements ClientModInitializer {
                 helloDone = false;
                 chatTicks = 0;
                 showTicks = 0;
+                teleportTicks = 0;
+                arriveTicks = 0;
+                expectArrival = false;
                 schedule();
                 return;
             }
@@ -77,8 +91,24 @@ public class HorrorClient implements ClientModInitializer {
             if (helloAt < 0) helloAt = HELLO_FROM + random.nextInt(HELLO_TO - HELLO_FROM);
             // сообщение в чат через пару секунд после картинки
             if (chatTicks > 0 && --chatTicks == 0) {
-                client.inGameHud.getChatHud().addMessage(new LiteralText("hello"));
+                say(client, "hello");
             }
+            boolean inAbyss = client.world.getRegistryKey().getValue().equals(HorrorMod.ABYSS_ID);
+            if (teleportTicks > 0) {
+                teleportTicks--;
+                // картинка пропала: пишем в чат
+                if (teleportTicks == TELEPORT_DELAY - SHOW_TICKS - 10) say(client, BEFORE_TEXT);
+                if (teleportTicks == 0) {
+                    expectArrival = true;
+                    ClientPlayNetworking.send(HorrorMod.TOGGLE, PacketByteBufs.empty());
+                }
+            }
+            if (expectArrival && inAbyss) {
+                expectArrival = false;
+                client.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_END_PORTAL_SPAWN, 1.0F));
+                arriveTicks = 60;
+            }
+            if (arriveTicks > 0 && --arriveTicks == 0) say(client, AFTER_TEXT);
             if (showTicks > 0) {
                 showTicks--;
                 return;
@@ -94,14 +124,13 @@ public class HorrorClient implements ClientModInitializer {
                 chatTicks = SHOW_TICKS + 40;
                 play(client);
             } else {
-                boolean inAbyss = client.world.getRegistryKey().getValue().equals(HorrorMod.ABYSS_ID);
                 if (inAbyss) {
                     // в измерении таймер стоит, K возвращает назад
                     if (test) ClientPlayNetworking.send(HorrorMod.TOGGLE, PacketByteBufs.empty());
-                } else if (test || --waitTicks <= 0) {
+                } else if (teleportTicks == 0 && !expectArrival && (test || --waitTicks <= 0)) {
                     showingHello = false;
                     scare(client);
-                    ClientPlayNetworking.send(HorrorMod.TOGGLE, PacketByteBufs.empty());
+                    teleportTicks = TELEPORT_DELAY;
                 }
             }
         });
@@ -109,6 +138,10 @@ public class HorrorClient implements ClientModInitializer {
         HudRenderCallback.EVENT.register((matrices, delta) -> {
             if (showTicks > 0) draw(matrices);
         });
+    }
+
+    private void say(MinecraftClient client, String text) {
+        client.inGameHud.getChatHud().addMessage(new LiteralText(text));
     }
 
     private void schedule() {
