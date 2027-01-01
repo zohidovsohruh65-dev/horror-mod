@@ -11,6 +11,7 @@ import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.sound.SoundEvent;
+import net.minecraft.text.LiteralText;
 import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -32,6 +33,18 @@ public class HorrorClient implements ClientModInitializer {
 
     private static final int BACKGROUND = 0x150103;
 
+    // второй скример: один раз в новом мире, на 30-90 секунде игры
+    private static final Identifier HELLO_IMAGE = new Identifier("horrormod", "textures/hello.png");
+    private static final int HELLO_WIDTH = 548;
+    private static final int HELLO_HEIGHT = 559;
+    private static final int HELLO_FROM = 30 * 20;
+    private static final int HELLO_TO = 90 * 20;
+
+    private long helloAt = -1;
+    private boolean helloDone;
+    private boolean showingHello;
+    private int chatTicks;
+
     private final Random random = new Random();
     private int waitTicks;
     private int showTicks;
@@ -41,18 +54,46 @@ public class HorrorClient implements ClientModInitializer {
         // кнопка K — проверить скример сразу
         KeyBinding testKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.horrormod.test", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "key.categories.misc"));
+        // кнопка L — проверить скример hello
+        KeyBinding helloKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.horrormod.hello", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_L, "key.categories.misc"));
         schedule();
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             boolean test = testKey.wasPressed();
-            if (client.world == null || client.isPaused()) return;
+            boolean testHelloPressed = helloKey.wasPressed();
+            if (client.world == null) {
+                // вышли из мира: всё сбрасываем
+                helloAt = -1;
+                helloDone = false;
+                chatTicks = 0;
+                showTicks = 0;
+                return;
+            }
+            if (client.isPaused()) return;
+            if (helloAt < 0) helloAt = HELLO_FROM + random.nextInt(HELLO_TO - HELLO_FROM);
+            // сообщение в чат через пару секунд после картинки
+            if (chatTicks > 0 && --chatTicks == 0) {
+                client.inGameHud.getChatHud().addMessage(new LiteralText("hello"));
+            }
             if (showTicks > 0) {
                 showTicks--;
                 return;
             }
             // в меню и инвентаре не пугаем
             if (client.currentScreen != null) return;
-            if (test || --waitTicks <= 0) scare(client);
+            // время мира идёт с его создания и стоит на паузе
+            long age = client.world.getTime();
+            boolean newWorld = !helloDone && age >= helloAt && age < HELLO_TO + 600;
+            if (testHelloPressed || newWorld) {
+                helloDone = true;
+                showingHello = true;
+                chatTicks = SHOW_TICKS + 40;
+                play(client);
+            } else if (test || --waitTicks <= 0) {
+                showingHello = false;
+                scare(client);
+            }
         });
 
         HudRenderCallback.EVENT.register((matrices, delta) -> {
@@ -65,9 +106,13 @@ public class HorrorClient implements ClientModInitializer {
     }
 
     private void scare(MinecraftClient client) {
+        play(client);
+        schedule();
+    }
+
+    private void play(MinecraftClient client) {
         showTicks = SHOW_TICKS;
         client.getSoundManager().play(PositionedSoundInstance.master(SCREAM, 1.0F));
-        schedule();
     }
 
     private void draw(MatrixStack matrices) {
@@ -76,12 +121,15 @@ public class HorrorClient implements ClientModInitializer {
         int screenH = client.getWindow().getScaledHeight();
 
         // тёмный фон на весь экран, картинка по центру, немного трясётся
-        DrawableHelper.fill(matrices, 0, 0, screenW, screenH, 0xFF000000 | BACKGROUND);
-        int h = screenH;
-        int w = h * IMAGE_WIDTH / IMAGE_HEIGHT;
+        DrawableHelper.fill(matrices, 0, 0, screenW, screenH, 0xFF000000 | (showingHello ? 0xFFFFFF : BACKGROUND));
+        int imageW = showingHello ? HELLO_WIDTH : IMAGE_WIDTH;
+        int imageH = showingHello ? HELLO_HEIGHT : IMAGE_HEIGHT;
+        // вписываем картинку в экран целиком, чтобы надпись не обрезалась
+        int h = Math.min(screenH, screenW * imageH / imageW);
+        int w = h * imageW / imageH;
         int x = (screenW - w) / 2 + random.nextInt(9) - 4;
-        int y = random.nextInt(9) - 4;
-        client.getTextureManager().bindTexture(IMAGE);
+        int y = (screenH - h) / 2 + random.nextInt(9) - 4;
+        client.getTextureManager().bindTexture(showingHello ? HELLO_IMAGE : IMAGE);
         DrawableHelper.drawTexture(matrices, x, y, 0.0F, 0.0F, w, h, w, h);
     }
 }
