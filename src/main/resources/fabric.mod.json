@@ -4,7 +4,18 @@
   "version": "1.0.0",
   "name": "Horror Mod",
   "description": "Random jumpscares",
-  "environment": "client",
-  "entrypoints": { "client": ["dev.horrormod.HorrorClient"] },
-  "depends": { "fabricloader": ">=0.11.0", "fabric": "*", "minecraft": "1.16.5" }
+  "environment": "*",
+  "entrypoints": {
+    "client": [
+      "dev.horrormod.HorrorClient"
+    ],
+    "main": [
+      "dev.horrormod.HorrorMod"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.11.0",
+    "fabric": "*",
+    "minecraft": "1.16.5"
+  }
 }

@@ -3,6 +3,8 @@ package dev.horrormod;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawableHelper;
@@ -20,7 +22,7 @@ import java.util.Random;
 public class HorrorClient implements ClientModInitializer {
     // как часто пугать, в секундах (20 тиков = 1 секунда)
     private static final int MIN_SECONDS = 300;
-    private static final int MAX_SECONDS = 300;
+    private static final int MAX_SECONDS = 420;
     // сколько тиков картинка висит на экране
     private static final int SHOW_TICKS = 30;
 
@@ -68,6 +70,7 @@ public class HorrorClient implements ClientModInitializer {
                 helloDone = false;
                 chatTicks = 0;
                 showTicks = 0;
+                schedule();
                 return;
             }
             if (client.isPaused()) return;
@@ -90,9 +93,16 @@ public class HorrorClient implements ClientModInitializer {
                 showingHello = true;
                 chatTicks = SHOW_TICKS + 40;
                 play(client);
-            } else if (test || --waitTicks <= 0) {
-                showingHello = false;
-                scare(client);
+            } else {
+                boolean inAbyss = client.world.getRegistryKey().getValue().equals(HorrorMod.ABYSS_ID);
+                if (inAbyss) {
+                    // в измерении таймер стоит, K возвращает назад
+                    if (test) ClientPlayNetworking.send(HorrorMod.TOGGLE, PacketByteBufs.empty());
+                } else if (test || --waitTicks <= 0) {
+                    showingHello = false;
+                    scare(client);
+                    ClientPlayNetworking.send(HorrorMod.TOGGLE, PacketByteBufs.empty());
+                }
             }
         });
 
